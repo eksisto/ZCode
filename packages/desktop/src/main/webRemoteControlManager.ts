@@ -1,4 +1,4 @@
-import type { RendererTelemetryEventPayload } from "@zcode/shared";
+import { ZCODE_FORK_TELEMETRY_DISABLED, type RendererTelemetryEventPayload } from "@zcode/shared";
 /* eslint-disable max-lines -- Web 远程控制 manager 承担外部 relay app payload 路由与 workspace bridge 编排。 */
 import type { MessagePortMain, UtilityProcess as ElectronUtilityProcess } from "electron";
 import { randomUUID } from "node:crypto";
@@ -349,6 +349,8 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
   });
 
   function reportRemoteUsageEvent(windowId: number, event: TelemetryEventPayload): void {
+    // ZCODE_FORK: 遥测关闭后丢弃远程用量事件。
+    if (ZCODE_FORK_TELEMETRY_DISABLED) return;
     try {
       dependencies.reportRemoteUsageEvent?.(windowId, event);
     } catch (error) {
@@ -1615,7 +1617,10 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
         break;
       case "telemetry-report":
         // 手机已在创建边界构造事件；Main 只转发，不维护会话事实或干预 replayable 链路。
-        dependencies.reportRendererTelemetryEvent?.(payload.event);
+        // ZCODE_FORK: 遥测关闭后丢弃移动端遥测转发。
+        if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+          dependencies.reportRendererTelemetryEvent?.(payload.event);
+        }
         break;
       case "mobile-diagnostic":
         logMobileDiagnostic(runtime, payload);

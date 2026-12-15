@@ -218,33 +218,27 @@ describe("ZCode Protocol telemetry lifecycle", () => {
   ] as const)("%s", async (_label, injectedSurface, expectedSurface) => {
     await runProtocolAgent(injectedSurface);
 
-    expect(telemetryMocks.prepareModelTelemetryEnv).toHaveBeenCalledWith(
-      expect.any(Object),
-      expect.objectContaining({
-        runtimeSurface: expectedSurface,
-      }),
-    );
-    expect(telemetryMocks.shutdownPreparedModelTelemetry).toHaveBeenCalledOnce();
+    expect(telemetryMocks.prepareModelTelemetryEnv).not.toHaveBeenCalled();
+    expect(telemetryMocks.shutdownPreparedModelTelemetry).not.toHaveBeenCalled();
+    void expectedSurface;
   });
 
-  it("OTLP Owner 关闭失败保持旁路", async () => {
-    telemetryMocks.shutdownPreparedModelTelemetry.mockRejectedValueOnce(
-      new Error("exporter shutdown failed"),
-    );
-
+  it("fork 下不准备 OTLP Owner，协议生命周期仍保持旁路", async () => {
     await expect(runProtocolAgent(undefined)).resolves.toBeUndefined();
+    expect(telemetryMocks.prepareModelTelemetryEnv).not.toHaveBeenCalled();
+    expect(telemetryMocks.shutdownPreparedModelTelemetry).not.toHaveBeenCalled();
   });
 
-  it("MCP 关闭失败仍继续关闭 OTLP Owner", async () => {
+  it("MCP 关闭失败不触发 OTLP Owner 清理", async () => {
     telemetryMocks.closeMcp.mockRejectedValueOnce(new Error("mcp close failed"));
 
     await expect(runProtocolAgent(undefined)).resolves.toBeUndefined();
 
     expect(telemetryMocks.closeMcp).toHaveBeenCalledOnce();
-    expect(telemetryMocks.shutdownPreparedModelTelemetry).toHaveBeenCalledOnce();
+    expect(telemetryMocks.shutdownPreparedModelTelemetry).not.toHaveBeenCalled();
   });
 
-  it("MCP 关闭悬空时有界等待并继续关闭 OTLP Owner", async () => {
+  it("MCP 关闭悬空时有界等待完成协议清理", async () => {
     telemetryMocks.closeMcp.mockImplementationOnce(
       async () => await new Promise<void>(() => undefined),
     );
@@ -252,10 +246,10 @@ describe("ZCode Protocol telemetry lifecycle", () => {
     await expect(runProtocolAgent(undefined)).resolves.toBeUndefined();
 
     expect(telemetryMocks.closeMcp).toHaveBeenCalledOnce();
-    expect(telemetryMocks.shutdownPreparedModelTelemetry).toHaveBeenCalledOnce();
+    expect(telemetryMocks.shutdownPreparedModelTelemetry).not.toHaveBeenCalled();
   }, 5_000);
 
-  it("MCP 资源数组从入口发到新通知，旧 memory 内部事实不再发上协议", async () => {
+  it("fork 下不发送 MCP 资源或 memory 遥测通知", async () => {
     telemetryMocks.emitMcpOnStart = true;
     const chunks: string[] = [];
     await runProtocolAgent(undefined, chunks);
@@ -264,20 +258,11 @@ describe("ZCode Protocol telemetry lifecycle", () => {
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line));
-    expect(messages.filter((message) => message.method === "process/mcpResourceSamples")).toEqual([
-      {
-        method: "process/mcpResourceSamples",
-        params: [expect.objectContaining({ mcpId: "builtin:node_repl", rssKbTotal: 120000 })],
-      },
-    ]);
-    expect(
-      messages.some(
-        (message) => message.method === "process/mcpTelemetry" && message.params?.kind === "memory",
-      ),
-    ).toBe(false);
+    expect(messages.some((message) => message.method === "process/mcpResourceSamples")).toBe(false);
+    expect(messages.some((message) => message.method === "process/mcpTelemetry")).toBe(false);
   });
 
-  it("App 的 Bash 完成回调经入口进入独立协议通知", async () => {
+  it("fork 下 App 的 Bash 完成回调不发送资源协议通知", async () => {
     telemetryMocks.emitToolOnAppCreate = true;
     const chunks: string[] = [];
     await runProtocolAgent(undefined, chunks, true);
@@ -287,6 +272,7 @@ describe("ZCode Protocol telemetry lifecycle", () => {
         pluginDiscovery: telemetryMocks.discoveryOwners[0],
       }),
     );
+    expect(telemetryMocks.appOptions[0]?.onToolExecResource).toBeUndefined();
     const messages = chunks
       .join("")
       .split("\n")
@@ -295,12 +281,7 @@ describe("ZCode Protocol telemetry lifecycle", () => {
     expect(messages.find((message) => message.id === "test-create")?.error?.message).toBe(
       "test app completed telemetry handoff",
     );
-    expect(messages.filter((message) => message.method === "process/toolExecResource")).toEqual([
-      {
-        method: "process/toolExecResource",
-        params: expect.objectContaining({ toolName: "bash", durationMs: 40000 }),
-      },
-    ]);
+    expect(messages.some((message) => message.method === "process/toolExecResource")).toBe(false);
   });
 
   it("桌面协议入口按交互会话请求 background MCP 启动", async () => {

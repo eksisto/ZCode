@@ -12,6 +12,7 @@ import {
   ZCODE_COMMIT,
   ZCODE_DYNAMIC_WORKFLOW_MODE_ENV,
   ZCODE_ENV,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   ZCODE_PRODUCT_FLAVOR,
   ZCODE_RUNTIME_ENV_KEY,
   ZCODE_VERSION,
@@ -213,7 +214,8 @@ export function resolvePackagedAgentTelemetryEnv(
     ? undefined
     : __ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__,
 ): Record<string, string> {
-  if (!compiledEnv) {
+  // ZCODE_FORK: 遥测关闭后不向 Host/Agent 注入任何已编译 OTLP 配置。
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !compiledEnv) {
     return {};
   }
 

@@ -1,5 +1,5 @@
 import armsRum from "@arms/rum-electron";
-import type { ZCodeMcpTelemetryEvent } from "@zcode/shared";
+import { ZCODE_FORK_TELEMETRY_DISABLED, type ZCodeMcpTelemetryEvent } from "@zcode/shared";
 
 interface DesktopMcpTelemetryContext {
   appVersion: string;
@@ -10,6 +10,7 @@ interface DesktopMcpTelemetryContext {
 let context: DesktopMcpTelemetryContext | undefined;
 
 export function configureDesktopMcpTelemetry(next: DesktopMcpTelemetryContext): void {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   context = next;
 }
 
@@ -18,7 +19,8 @@ export function reportMcpTelemetryToArms(
   runtimeSurface: "local" | "remote",
 ): void {
   // 旧 CLI 的内存通知仍允许协议解析，但不能再生成已废弃的 ARMS 事件。
-  if (!context || event.kind === "memory") return;
+  // ZCODE_FORK: 遥测关闭后不上报 MCP 稳定性事件。
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !context || event.kind === "memory") return;
   const mapped = mapMcpTelemetryEvent(event);
   try {
     armsRum.sendCustom({

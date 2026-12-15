@@ -1,4 +1,4 @@
-import { getCapturedZCodeAgentTelemetryEnv } from "@zcode/shared";
+import { ZCODE_FORK_TELEMETRY_DISABLED, getCapturedZCodeAgentTelemetryEnv } from "@zcode/shared";
 import {
   prepareModelTelemetryEnv,
   shutdownPreparedModelTelemetry,
@@ -13,6 +13,21 @@ export async function prepareZCodeTelemetryEnv(
   env: NodeJS.ProcessEnv = process.env,
   options: PrepareModelTelemetryOptions = {},
 ): Promise<NodeJS.ProcessEnv> {
+  // ZCODE_FORK: 遥测关闭时不准备 OTLP Owner、不生成 telemetry 身份，也不导入 OTel SDK；
+  // 同时剥离所有 OTLP/遥测环境变量，避免被其它子进程或下游库再次读取。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    const sanitized: NodeJS.ProcessEnv = { ...env };
+    for (const key of Object.keys(sanitized)) {
+      if (
+        key.startsWith("OTEL_") ||
+        key.startsWith("ZCODE_TELEMETRY_") ||
+        key === "ZCODE_MODEL_TELEMETRY_ENABLED"
+      ) {
+        delete sanitized[key];
+      }
+    }
+    return sanitized;
+  }
   const prepared = await prepareModelTelemetryEnv({
     ...getCapturedZCodeAgentTelemetryEnv(),
     ...env,
@@ -29,5 +44,6 @@ export async function prepareZCodeTelemetryEnv(
  * 单个 App/Session 只允许 flush；只有最外层可执行入口可以调用本函数。
  */
 export async function shutdownZCodeTelemetry(): Promise<void> {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   await shutdownPreparedModelTelemetry();
 }

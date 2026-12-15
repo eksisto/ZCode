@@ -1,5 +1,5 @@
 import armsRum from "@arms/rum-electron/browser";
-import type { ZCodeRuntimeEnv } from "@zcode/shared";
+import { ZCODE_FORK_TELEMETRY_DISABLED, type ZCodeRuntimeEnv } from "@zcode/shared";
 import { buildArmsBrowserInitConfig } from "./armsRumShared.js";
 
 let bootstrapped = false;
@@ -10,6 +10,11 @@ let bootstrapped = false;
  * 仅放在 renderer 入口会导致 beforeReport 长期 perf=0；须在 preload 末尾（ARMS frame preload 已注入 Bridge 之后）调用。
  */
 export function initArmsBrowserRumOnce(runtimeEnv: ZCodeRuntimeEnv): boolean {
+  // ZCODE_FORK: 遥测总开关关闭时不初始化 Renderer Browser SDK。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    bootstrapped = true;
+    return true;
+  }
   if (bootstrapped) {
     return true;
   }

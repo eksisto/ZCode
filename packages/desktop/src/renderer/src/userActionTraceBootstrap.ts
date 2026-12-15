@@ -1,5 +1,6 @@
 import {
   DISABLED_RENDERER_ACTION_TRACE_CONFIG,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   RENDERER_ACTION_TRACE_SERVICE_NAME,
   ZCODE_ENV,
   ZCODE_VERSION,
@@ -12,6 +13,11 @@ export function initializeDesktopUserActionTrace(options: {
   platform: IPlatformService;
   isLocalDevelopmentRuntime: boolean;
 }): () => void {
+  // ZCODE_FORK: 遥测关闭后不初始化用户操作 Trace。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    setUserActionTelemetry(null);
+    return () => {};
+  }
   const sendBatch = options.platform.reportRendererActionTraceBatch;
   const getConfig = options.platform.getRendererActionTraceConfig;
   if (!sendBatch || !getConfig) {

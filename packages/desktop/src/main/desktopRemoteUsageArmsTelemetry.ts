@@ -1,11 +1,12 @@
-import type {
-  ArmsCustomEventPayload,
-  ArmsRumEnv,
-  FinalArmsCustomEventPayload,
-  RemoteUsageErrorCategory,
-  RemoteUsageRemoteKind,
-  RemoteUsageResult,
-  RemoteWorkspaceConnectTrigger,
+import {
+  ZCODE_FORK_TELEMETRY_DISABLED,
+  type ArmsCustomEventPayload,
+  type ArmsRumEnv,
+  type FinalArmsCustomEventPayload,
+  type RemoteUsageErrorCategory,
+  type RemoteUsageRemoteKind,
+  type RemoteUsageResult,
+  type RemoteWorkspaceConnectTrigger,
 } from "@zcode/shared";
 import {
   dispatchFinalArmsCustomEvent,
@@ -123,6 +124,13 @@ export function buildRemoteDisconnectArmsPayload(params: {
 export function configureRemoteUsageArmsTelemetry(
   config: RemoteUsageArmsTelemetryConfig,
 ): void {
+  // ZCODE_FORK: 遥测关闭后不启动远程用量周期采样或上报，并清掉可能残留的定时器。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    stopRemoteUsageArmsPeriodicSampling();
+    telemetryConfig = null;
+    lastGaugeRendererId = null;
+    return;
+  }
   stopRemoteUsageArmsPeriodicSampling();
   telemetryConfig = config;
   const schedule = config.setInterval ?? setInterval;
@@ -136,6 +144,7 @@ function dispatchSafely(
   rendererId: number,
   payload: ArmsCustomEventPayload,
 ): void {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   const config = telemetryConfig;
   if (!config) return;
   try {

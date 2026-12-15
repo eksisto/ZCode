@@ -27,10 +27,14 @@ import {
   installArmsRumBridgeIpcForward,
   scheduleArmsEventBridgePatch,
 } from "../shared/armsRumBridgeForward.js";
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 
 // ARMS frame preload 闭包内的 send 不会随后序 ipcRenderer.send 补丁生效，须同步包装 Bridge.send
-installArmsRumBridgeIpcForward(ipcRenderer);
-scheduleArmsEventBridgePatch();
+// ZCODE_FORK: 遥测关闭后不安装 ARMS bridge 转发补丁。
+if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+  installArmsRumBridgeIpcForward(ipcRenderer);
+  scheduleArmsEventBridgePatch();
+}
 
 /** 从 command-line 参数中解析 --device-id= */
 function parseDeviceIdFromArgs(): string {
@@ -1203,7 +1207,7 @@ ipcRenderer.on(
 );
 
 // dom-ready autoInject 之后 Bridge 若被重置，再尝试一次包装
-scheduleArmsEventBridgePatch();
+if (!ZCODE_FORK_TELEMETRY_DISABLED) scheduleArmsEventBridgePatch();
 
 // 启动控制面先于普通 RPC；reload 从 Main 的通知镜像补齐，不触发新迁移。
 ipcRenderer.on(InternalChannels.DatabaseStartupState, (_event, raw: unknown) => {

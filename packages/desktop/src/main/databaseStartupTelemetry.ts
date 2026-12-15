@@ -1,5 +1,6 @@
 import armsRum from "@arms/rum-electron";
 import {
+  ZCODE_FORK_TELEMETRY_DISABLED,
   ZCODE_VERSION,
   type DatabaseStartupState,
   type ArmsCustomEventPayload,
@@ -18,6 +19,8 @@ function send(
   value: number,
   properties: ArmsCustomEventPayload["properties"] = {},
 ) {
+  // ZCODE_FORK: 遥测关闭后跳过 ARMS 发送，保留启动状态机与本地 terminal 日志。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   const eventId = `${state.attemptId}:${name}:${properties?.scope_id ?? properties?.database_id ?? state.sequence}`;
   try {
     const payload = buildFinalArmsCustomEventPayload({

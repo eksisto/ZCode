@@ -20,6 +20,7 @@
  */
 
 import {
+  ZCODE_FORK_TELEMETRY_DISABLED,
   agentLaneResourceSampleSchema,
   resolveCliProcessResourceRole,
   ZCODE_CLI_RESOURCE_SAMPLE_INTERVAL_MS,
@@ -73,6 +74,8 @@ export function ingestCliResourceSample(
   runtimeSurface: ProcessResourceRuntimeSurface,
   environmentKey?: string,
 ): void {
+  // ZCODE_FORK: 遥测关闭后不摄入 CLI 资源样本。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   const parsed = agentLaneResourceSampleSchema.safeParse(raw);
   if (!parsed.success) {
     return;

@@ -5,6 +5,7 @@ import {
   BIGMODEL_PROVIDER_ID,
   BUILTIN_MODEL_PROVIDER_IDS,
   ZAI_PROVIDER_ID,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   collectTelemetryRendererContext,
   isZaiCodingPlanProviderId,
   sanitizeTelemetryEventDetail,
@@ -51,6 +52,8 @@ export async function reportAppTelemetryEvent(
   },
   scope: string,
 ): Promise<void> {
+  // ZCODE_FORK: 遥测关闭后 UI 侧不构造事件、不写调试副本、不调用平台上报。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   try {
     const reportPayload = {
       context: collectTelemetryRendererContext(),
@@ -150,7 +153,7 @@ export function toTelemetryUiMode(mode: InterfaceMode | undefined): TelemetryUiM
 export function useInterfaceModeTelemetry(platform: IPlatformService, enabled: boolean): void {
   const store = useContext(StoreContext);
   useLayoutEffect(() => {
-    if (!enabled || !store || !platform.syncTelemetryContext) return;
+    if (ZCODE_FORK_TELEMETRY_DISABLED || !enabled || !store || !platform.syncTelemetryContext) return;
     const sync = () => {
       try {
         platform.syncTelemetryContext?.({

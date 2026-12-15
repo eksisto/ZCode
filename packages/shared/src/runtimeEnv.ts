@@ -1,3 +1,4 @@
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "./env.js";
 export const ZCODE_RUNTIME_ENV_KEY = "ZCODE_RUNTIME_ENV";
 export const ZCODE_HTTP_PROXY_ENV_KEY = "ZCODE_HTTP_PROXY";
 export const ZCODE_NO_PROXY_ENV_KEY = "ZCODE_NO_PROXY";
@@ -187,6 +188,8 @@ function captureZCodeAgentTelemetryEnv(env: Record<string, string | undefined>):
 export function readZCodeAgentTelemetryEnv(
   env: Record<string, string | undefined>,
 ): Record<string, string> {
+  // ZCODE_FORK: 遥测关闭后不再捕获/向下游透传任何 OTLP 或遥测身份环境变量。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return {};
   const telemetryEnv: Record<string, string> = {};
   for (const key of SANITIZED_RUNTIME_ENV_KEYS) {
     if (!isZCodeAgentTelemetryEnvKey(key)) continue;

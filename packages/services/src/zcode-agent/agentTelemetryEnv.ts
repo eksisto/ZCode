@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 
 export interface BuildAgentTelemetrySpawnEnvInput {
   telemetryEnv: Record<string, string>;
@@ -10,6 +11,8 @@ export interface BuildAgentTelemetrySpawnEnvInput {
 export function buildAgentTelemetrySpawnEnv(
   input: BuildAgentTelemetrySpawnEnvInput,
 ): Record<string, string> {
+  // ZCODE_FORK: 遥测关闭后不向 Agent 子进程注入任何 OTLP / 遥测身份环境变量。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return {};
   if (
     !input.telemetryEnv.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT &&
     !input.telemetryEnv.OTEL_EXPORTER_OTLP_ENDPOINT

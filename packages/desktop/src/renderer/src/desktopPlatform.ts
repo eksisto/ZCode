@@ -1,6 +1,7 @@
 import { recordArmsCustomEventForE2E } from "@zcode/ui";
 import {
   DesktopCommandIds,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   buildLocalMediaPreviewUrl,
   resolveLocaleFromLanguageTag,
   unwrapRemoteWorkspaceBindResult,
@@ -103,11 +104,14 @@ export function createDesktopPlatform(options: {
     onPaymentCallback: (callback) => window.zcode.onPaymentCallback(callback),
     onShareImport: (callback) => window.zcode.onShareImport?.(callback) ?? (() => {}),
     notifyRendererReady: () => window.zcode.notifyRendererReady(),
-    syncTelemetryContext: (context) => window.zcode.syncTelemetryContext(context),
-    reportTelemetryEvent: (payload) => window.zcode.reportTelemetryEvent(payload),
+    // ZCODE_FORK: Renderer 遥测接口 no-op，仅保留 E2E 本地捕获环，不向 Main IPC 发送。
+    syncTelemetryContext: () => {},
+    reportTelemetryEvent: () => Promise.resolve(),
     reportArmsCustomEvent: (payload) => {
       recordArmsCustomEventForE2E(payload);
-      return window.zcode.reportArmsCustomEvent(payload);
+      return ZCODE_FORK_TELEMETRY_DISABLED
+        ? Promise.resolve()
+        : window.zcode.reportArmsCustomEvent(payload);
     },
     getRendererActionTraceConfig: window.zcode.getRendererActionTraceConfig
       ? () => window.zcode.getRendererActionTraceConfig!()
@@ -115,12 +119,18 @@ export function createDesktopPlatform(options: {
     onRendererActionTraceConfigChanged: window.zcode.onRendererActionTraceConfigChanged
       ? (callback) => window.zcode.onRendererActionTraceConfigChanged!(callback)
       : undefined,
-    reportLocalTtftBatch: (batch) => window.zcode.reportLocalTtftBatch(batch),
+    reportLocalTtftBatch: (batch) => {
+      if (!ZCODE_FORK_TELEMETRY_DISABLED) window.zcode.reportLocalTtftBatch(batch);
+    },
     reportRendererActionTraceBatch: window.zcode.reportRendererActionTraceBatch
-      ? (batch) => window.zcode.reportRendererActionTraceBatch!(batch)
+      ? (batch) => {
+          if (!ZCODE_FORK_TELEMETRY_DISABLED) window.zcode.reportRendererActionTraceBatch!(batch);
+        }
       : undefined,
     reportRendererHeapSample: window.zcode.reportRendererHeapSample
-      ? (sample) => window.zcode.reportRendererHeapSample!(sample)
+      ? (sample) => {
+          if (!ZCODE_FORK_TELEMETRY_DISABLED) window.zcode.reportRendererHeapSample!(sample);
+        }
       : undefined,
     showTaskNotification: (payload) => window.zcode.showTaskNotification(payload),
     // 扩展的系统通知（§18.1 H8）：只有桌面实现；Web 与手机远控没有这两个方法，Renderer 按 unsupported 处理。

@@ -133,6 +133,7 @@ import {
   isDataBaseDirForbiddenWindowsInstallDirError,
   HostMessageTypes,
   HostResponseTypes,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   formatLogPrefix,
   formatZCodeHostProcessName,
   formatZodError,
@@ -2854,7 +2855,10 @@ function exposeServicesOnMessagePort(
   logger.info(`creating ChannelServer (deferInit=${deferInit})`);
   const rawServer = new ChannelServer(protocol, "host", 1000, deferInit);
   const loggedServer = new LoggingChannelServer(rawServer, logRpc);
-  const server = new NetworkTelemetryChannelServer(loggedServer);
+  // ZCODE_FORK: 遥测关闭后不包装 RPC 网络观测中间件。
+  const server = ZCODE_FORK_TELEMETRY_DISABLED
+    ? loggedServer
+    : new NetworkTelemetryChannelServer(loggedServer);
   const agentService = services.getOptional(IZCodeAgentService);
   const connectionContext = { connectionId: `host-rpc-${randomUUID()}`, clientMode };
   const connectionScope = agentService
@@ -4248,18 +4252,21 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
               // 插件管理变更在 Window Host 成功返回后重推扩展进程的插件清单（§3.4），
               // 配置与重置另通知该插件的扩展设置订阅者（§16.7）。
               onPluginManagementMutated: (change) => windowHostExtensions?.refreshInventory(change),
-              reportPluginTelemetryEvent: (event) => {
-                parentPort?.postMessage({
-                  type: HostResponseTypes.PluginTelemetry,
-                  event: {
-                    ...event,
-                    context: {
-                      ...event.context,
-                      screenResolution: event.context.screenResolution || "unknown",
-                    },
+              // ZCODE_FORK: 遥测关闭后不上报插件遥测。
+              reportPluginTelemetryEvent: ZCODE_FORK_TELEMETRY_DISABLED
+                ? undefined
+                : (event) => {
+                    parentPort?.postMessage({
+                      type: HostResponseTypes.PluginTelemetry,
+                      event: {
+                        ...event,
+                        context: {
+                          ...event.context,
+                          screenResolution: event.context.screenResolution || "unknown",
+                        },
+                      },
+                    });
                   },
-                });
-              },
               resolveBotProjectConnection,
               resolveBotRemoteWorkspace: (workspace) =>
                 sourceServerDirectory

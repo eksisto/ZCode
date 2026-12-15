@@ -2737,3 +2737,21 @@ exceptions:
     rule: unmanaged-new-file
     paths: [packages/desktop/src/main/desktopWindowTransform.ts]
     reason: v4.2.0 已合入的 Linux 窗口缩放/拖动状态跟踪器（commit 3f367f4680），位于既有的 desktopWindowChrome.ts 同目录并仅由其调用以在非拖动期间移除外壳 clip-path；原提交漏登架构例外，不新增模块边界，接管整个 desktop 主进程目录不在本次开源同步范围内。
+  - id: fork-telemetry-disable-boundary-edits
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/src/host/hostSelfResourceTelemetry.ts
+      - packages/desktop/src/main/databaseStartupTelemetry.ts
+      - packages/desktop/src/main/desktopMcpTelemetry.ts
+      - packages/desktop/src/main/desktopRemoteUsageArmsTelemetry.ts
+      - packages/desktop/src/main/desktopZCodeDataSizeTelemetry.ts
+      - packages/desktop/src/main/localTtftExporter.ts
+      - packages/desktop/src/main/processResourceCliSource.ts
+      - packages/desktop/src/main/processResourceMcpTelemetrySource.ts
+      - packages/desktop/src/main/processResourceRendererHeapSource.ts
+      - packages/desktop/src/main/processResourceSelfHeapSource.ts
+      - packages/desktop/src/main/rendererActionTraceExporter.ts
+      - packages/desktop/src/main/rendererActionTraceIpc.ts
+      - packages/desktop/src/renderer/src/userActionTraceBootstrap.ts
+      - packages/desktop/src/scheduler/schedulerResourceTelemetry.ts
+    reason: Fork 关闭遥测、性能监控与远程崩溃上报时只在既有未受管文件增加 ZCODE_FORK 统一早退边界，不接管 desktop / zcode-cli 未受管模块；行为与维护约定见 specs/fork-telemetry-removal.md。

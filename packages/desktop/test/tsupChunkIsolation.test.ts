@@ -145,7 +145,7 @@ describe("desktop tsup chunk isolation", () => {
     ).toThrow("OSS_PATH_PREFIX must contain one value or match CDN_DOMAIN count");
   });
 
-  it("正式安装包 Agent OTLP 配置应映射为 Main 使用的标准环境字段", () => {
+  it("fork 下正式安装包忽略 Agent OTLP 配置，不向 Main 编译遥测环境", () => {
     expect(
       resolveBuildPackagedAgentTelemetryEnv({
         ZCODE_ENV: "production",
@@ -153,44 +153,36 @@ describe("desktop tsup chunk isolation", () => {
         ZCODE_PACKAGED_AGENT_OTEL_HEADERS: "x-arms-license-key=write-only",
         ZCODE_PACKAGED_AGENT_OTEL_SERVICE_NAME: "zcode-cli-agent",
       }),
-    ).toEqual({
-      OTEL_EXPORTER_OTLP_ENDPOINT: "https://arms.example.com/otlp",
-      OTEL_EXPORTER_OTLP_HEADERS: "x-arms-license-key=write-only",
-      OTEL_SERVICE_NAME: "zcode-cli-agent",
-      ZCODE_TELEMETRY_RUNTIME_DISTRIBUTION: "packaged",
-    });
+    ).toEqual({});
   });
 
-  it("正式安装包 Agent OTLP 配置不完整或生产环境使用 HTTP 时应阻止构建", () => {
-    expect(() =>
+  it("fork 下缺失或 HTTP Agent OTLP 配置以及 release/tag 构建不阻塞安装包构建", () => {
+    expect(
       resolveBuildPackagedAgentTelemetryEnv({
         ZCODE_ENV: "production",
         ZCODE_PACKAGED_AGENT_OTEL_ENDPOINT: "https://arms.example.com/otlp",
       }),
-    ).toThrow("must be configured together");
-    expect(() =>
+    ).toEqual({});
+    expect(
       resolveBuildPackagedAgentTelemetryEnv({
         ZCODE_ENV: "production",
         ZCODE_PACKAGED_AGENT_OTEL_ENDPOINT: "http://arms.example.com/otlp",
         ZCODE_PACKAGED_AGENT_OTEL_HEADERS: "x-arms-license-key=write-only",
       }),
-    ).toThrow("must use HTTPS in production");
-  });
-
-  it("release/current 与 Tag 构建缺少 Agent OTLP 配置时应失败，普通开发构建保持 Noop", () => {
+    ).toEqual({});
     expect(resolveBuildPackagedAgentTelemetryEnv({})).toEqual({});
-    expect(() =>
+    expect(
       resolveBuildPackagedAgentTelemetryEnv({
         CI: "true",
         CI_COMMIT_BRANCH: "release/current",
       }),
-    ).toThrow("required for release builds");
-    expect(() =>
+    ).toEqual({});
+    expect(
       resolveBuildPackagedAgentTelemetryEnv({
         CI: "true",
         CI_COMMIT_TAG: "v3.6.0",
       }),
-    ).toThrow("required for release builds");
+    ).toEqual({});
   });
 
   it("安装包身份与后端环境作为两个编译期常量注入每个 bundle", () => {
@@ -207,6 +199,17 @@ describe("desktop tsup chunk isolation", () => {
     expect(getDefines("main")).toHaveProperty("__ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__");
     expect(getDefines("host")).not.toHaveProperty("__ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__");
     expect(getDefines("preload")).not.toHaveProperty("__ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__");
+  });
+
+  it("fork 下 main/host/scheduler/preload 都应启用遥测 stub 插件", () => {
+    for (const configName of ["main", "host", "scheduler", "preload"] as const) {
+      const configs = Array.isArray(tsupConfig) ? tsupConfig : [tsupConfig];
+      const target = configs.find((config) => config.name === configName);
+      expect(target).toBeDefined();
+      const plugins = (target as { esbuildPlugins?: unknown[] } | undefined)?.esbuildPlugins;
+      expect(Array.isArray(plugins)).toBe(true);
+      expect(plugins?.length).toBeGreaterThan(0);
+    }
   });
 
   it("所有 tsup 子构建都应关闭 esbuild legal comments 输出", () => {

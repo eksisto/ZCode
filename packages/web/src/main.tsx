@@ -8,7 +8,7 @@ import "core-js/stable/array/to-sorted";
 import "core-js/stable/array/to-reversed";
 import "core-js/stable/object/group-by";
 import { createWebPlatform } from "#src/platform/index.js";
-import { mobilePluginDiscoveryTelemetrySchema } from "@zcode/shared";
+import { mobilePluginDiscoveryTelemetrySchema, ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import {
   sessionCreateTelemetrySchema,
   WEB_REMOTE_CONTROL_WORKSPACE_RECONNECT_TIMEOUT_MS,
@@ -1561,6 +1561,7 @@ async function bootstrapExternalRelayWebRemoteControl(
               externalWebRemoteControlProxy: {
                 requestPlatformMethod,
                 reportTelemetryEvent: (event) => {
+                  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
                   const parsed = sessionCreateTelemetrySchema
                     .or(mobilePluginDiscoveryTelemetrySchema)
                     .safeParse(event);
@@ -1694,6 +1695,7 @@ async function bootstrapExternalRelayWebRemoteControl(
               externalWebRemoteControlProxy: {
                 requestPlatformMethod,
                 reportTelemetryEvent: (event) => {
+                  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
                   const parsed = sessionCreateTelemetrySchema
                     .or(mobilePluginDiscoveryTelemetrySchema)
                     .safeParse(event);

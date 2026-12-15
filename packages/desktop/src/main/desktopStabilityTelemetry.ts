@@ -4,6 +4,7 @@ import armsRum from "@arms/rum-electron";
 import { BrowserWindow, type WebContents } from "electron";
 import {
   mapZCodeEnvToArmsRumEnv,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   type HostAgentProcessErrorResponse,
   type HostAgentProcessExceptionResponse,
   type HostAgentProcessExitedResponse,
@@ -195,7 +196,8 @@ function reportStabilityCustom(
   windowScene?: StabilityWindowScene,
   lifecycleSceneOverride?: StabilityLifecycleScene,
 ): void {
-  if (!globalContext) {
+  // ZCODE_FORK: 遥测关闭后不发 ARMS 稳定性事件；本地日志由调用方保留。
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !globalContext) {
     return;
   }
 
@@ -234,7 +236,7 @@ export function reportAgentProcessExceptionToArms(
   event: HostAgentProcessExceptionResponse,
   logger: StabilityLogger,
 ): void {
-  if (!globalContext) return;
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !globalContext) return;
   const key = `${event.runtimeInstanceId}:${event.diagnostic.errorId}`;
   if (reportedAgentExceptions.has(key)) return;
   const diagnostic = event.diagnostic;
@@ -665,6 +667,8 @@ function attachWebContentsStabilityWatch(
 }
 
 export function configureDesktopStabilityTelemetry(context: StabilityGlobalContext): void {
+  // ZCODE_FORK: 遥测关闭时不配置 ARMS 属性。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   globalContext = context;
   armsRum.setConfig("properties", {
     device_mid: context.deviceMid,
@@ -678,7 +682,7 @@ export function configureDesktopStabilityTelemetry(context: StabilityGlobalConte
 const PERF_APP_START_AFTER_VIEW_MS = 3_200;
 
 export function reportPerfAppStart(logger: StabilityLogger): void {
-  if (perfAppStartReported) {
+  if (ZCODE_FORK_TELEMETRY_DISABLED || perfAppStartReported) {
     return;
   }
   perfAppStartReported = true;
@@ -696,7 +700,7 @@ export function scheduleReportPerfAppStartAfterMainViewReady(
   webContents: WebContents,
   logger: StabilityLogger,
 ): void {
-  if (perfAppStartReported || webContents.isDestroyed()) {
+  if (ZCODE_FORK_TELEMETRY_DISABLED || perfAppStartReported || webContents.isDestroyed()) {
     return;
   }
 
@@ -746,10 +750,12 @@ export function notifyStabilityAppExit(
   // 因而丢失 app_quit/update_install 边界并被误计为 crash。退出流程一旦开始就不可逆，
   // lifecycle 必须保持到主进程终止。
   lifecycleScene = scene;
-  reportStabilityCustom("perf_app_exit", {
-    exit_code: options?.exitCode ?? 0,
-    exit_kind: options?.exitKind ?? "normal",
-  });
+  if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+    reportStabilityCustom("perf_app_exit", {
+      exit_code: options?.exitCode ?? 0,
+      exit_kind: options?.exitKind ?? "normal",
+    });
+  }
   logger.info("[stability] perf_app_exit reported", { scene, exitCode: options?.exitCode ?? 0 });
 }
 
@@ -872,6 +878,8 @@ export function registerDesktopStabilityMonitors(
       }
     },
     onBrowserWindowCreated: (win) => {
+      // ZCODE_FORK: 遥测关闭后不启动 ANR/freeze 轮询监听。
+      if (ZCODE_FORK_TELEMETRY_DISABLED) return;
       attachWebContentsStabilityWatch(win, win.webContents, logger);
     },
   });

@@ -1,5 +1,6 @@
 /** MCP 每个上报窗口只交一份合计；瞬时读数不进入会话、队列或持久化。 */
 import {
+  ZCODE_FORK_TELEMETRY_DISABLED,
   zcodeMcpResourceSamplesSchema,
   ZCODE_MCP_RESOURCE_SAMPLE_INTERVAL_MS,
   type ZCodeMcpResourceSample,
@@ -38,6 +39,8 @@ export function ingestMcpResourceSamples(
   runtimeSurface: ProcessResourceRuntimeSurface,
   environmentKey?: string,
 ): void {
+  // ZCODE_FORK: 遥测关闭后不摄入 MCP 资源样本。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   const parsed = zcodeMcpResourceSamplesSchema.safeParse(raw);
   if (!parsed.success) return;
   const receivedAt = Date.now();

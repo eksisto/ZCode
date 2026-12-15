@@ -18,6 +18,9 @@ const { resolveBuildTimeConfig, createBuildTimeConfigDefines } = await import(
 const buildTimeConfigDefines = createBuildTimeConfigDefines(
   await resolveBuildTimeConfig(process.env),
 );
+const { createForkTelemetryRollupPlugin } = await import(
+  pathToFileURL(resolve(__dirname, "../../scripts/fork-telemetry-esbuild-plugin.mjs")).href
+);
 
 const buildMetadata = getBuildMetadata();
 const desktopRequire = createRequire(import.meta.url);
@@ -191,6 +194,8 @@ export default defineConfig(({ command, mode }) => {
   const codingPlanWebviewOrigin =
     env.VITE_CODING_PLAN_WEBVIEW_ORIGIN ?? process.env.VITE_CODING_PLAN_WEBVIEW_ORIGIN ?? "";
   const plugins = [
+    // ZCODE_FORK: renderer 构建同样把 ARMS / OTel 依赖替换为无副作用 stub。
+    createForkTelemetryRollupPlugin(),
     // 仅开发服务器装配，所有 build 都不注入；后端 ZCODE_ENV 不决定是否开启开发工具。
     ...(command === "serve" && mode !== "production" && env.ZCODE_REACT_SCAN !== "0"
       ? [createReactScanDevPlugin()]

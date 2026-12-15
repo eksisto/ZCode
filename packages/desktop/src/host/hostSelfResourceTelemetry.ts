@@ -7,7 +7,7 @@
  * 进程内因此仍然只有一个遥测定时器；任何一步失败只丢当前样本，Host 服务不受影响。
  */
 
-import { HostResponseTypes } from "@zcode/shared";
+import { HostResponseTypes, ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import {
   createNodeSelfResourceSampler,
   type NodeSelfResourceSamplerOptions,
@@ -49,7 +49,8 @@ export function startHostSelfResourceTelemetry(
     intervalMs: options.intervalMs,
     timer: options.timer,
     onMemoryUsage: (memoryUsage) => {
-      if (!postMessage) {
+      // ZCODE_FORK: 本地内存诊断日志保留，遥测关闭时不再向 main 发送资源样本。
+      if (ZCODE_FORK_TELEMETRY_DISABLED || !postMessage) {
         return;
       }
       const sample = sampler.sample(memoryUsage);

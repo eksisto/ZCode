@@ -39,8 +39,9 @@ export async function resolveBuildTimeConfig(
 ) {
   const defaults = await readPrivateDefaults(defaultsPath);
   return {
-    armsRumEndpoint: pickValue(env, defaults, "ZCODE_ARMS_RUM_ENDPOINT"),
-    telemetryReportEndpoint: pickValue(env, defaults, "ZCODE_TELEMETRY_REPORT_ENDPOINT"),
+    // ZCODE_FORK: 遥测关闭，构建期也不接受 ARMS / 事件上报端点注入，见 specs/fork-telemetry-removal.md。
+    armsRumEndpoint: "",
+    telemetryReportEndpoint: "",
     autoUpdateEnabled: ENABLED_VALUES.has(
       pickValue(env, defaults, "ZCODE_AUTO_UPDATE").toLowerCase(),
     ),

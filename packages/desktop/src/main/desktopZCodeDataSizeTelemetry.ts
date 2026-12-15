@@ -1,5 +1,5 @@
 import armsRum from "@arms/rum-electron";
-import type { ArmsRumEnv, FinalArmsCustomEventPayload } from "@zcode/shared";
+import { ZCODE_FORK_TELEMETRY_DISABLED, type ArmsRumEnv, type FinalArmsCustomEventPayload } from "@zcode/shared";
 
 import type { ZCodeDataSizeScanResult } from "./zcodeDataSizeScanner.js";
 import {
@@ -401,6 +401,8 @@ export function registerDesktopZCodeDataSizeTelemetry(options: {
   rootPath: string;
   stateFile: string;
 }): void {
+  // ZCODE_FORK: 遥测关闭时不启动目录扫描与 ARMS 上报调度。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   stopDesktopZCodeDataSizeTelemetry();
   desktopScheduler = createZCodeDataSizeTelemetryScheduler({
     deviceMid: options.context.deviceMid,
@@ -410,6 +412,7 @@ export function registerDesktopZCodeDataSizeTelemetry(options: {
     logger: options.logger,
     readState: () => readZCodeDataSizeTelemetryState(options.stateFile),
     report: (result) => {
+      if (ZCODE_FORK_TELEMETRY_DISABLED) return;
       const payload = buildZCodeDataSizeArmsPayload({ context: options.context, result });
       armsRum.sendCustom({
         group: payload.group,

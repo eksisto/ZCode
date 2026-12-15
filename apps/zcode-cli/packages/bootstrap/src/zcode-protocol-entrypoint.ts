@@ -25,6 +25,7 @@ import {
   type McpTelemetryTracker,
 } from "@zcode/adapters/mcp";
 import {
+  ZCODE_FORK_TELEMETRY_DISABLED,
   zcodeProtocolNotifications,
   type ZCodeMcpResourceSample,
   type ZCodeMcpTelemetryEvent,
@@ -259,25 +260,34 @@ export async function runZCodeProtocolAgent(
       providerCount: providerRegistryRuntime.snapshot.registry.providers.length,
     });
     const runtimeSurface = resolveProtocolRuntimeSurface(runtimeEnv);
-    const telemetryEnv = await acquireProtocolStartupResource({
-      signal: options.lifecycle?.signal,
-      logger,
-      disposeLate: () => shutdownZCodeTelemetry(),
-      create: () =>
-        prepareZCodeTelemetryEnv(runtimeEnv, {
-          cliVersion: options.version,
-          productVersion: options.env?.ZCODE_APP_VERSION,
-          runtimeSurface,
-        }),
-    });
+    // ZCODE_FORK: 遥测关闭后不进入 OTLP/遥测启动资源准备，也不注册清理回调。
+    const telemetryEnv = ZCODE_FORK_TELEMETRY_DISABLED
+      ? runtimeEnv
+      : await acquireProtocolStartupResource({
+          signal: options.lifecycle?.signal,
+          logger,
+          disposeLate: () => shutdownZCodeTelemetry(),
+          create: () =>
+            prepareZCodeTelemetryEnv(runtimeEnv, {
+              cliVersion: options.version,
+              productVersion: options.env?.ZCODE_APP_VERSION,
+              runtimeSurface,
+            }),
+        });
     const telemetryDeviceMid = telemetryEnv.ZCODE_TELEMETRY_DEVICE_MID;
+    // ZCODE_FORK: 遥测关闭后仍保留 MCP tracker 供 process/childProcesses 查询进程列表，
+    // 但不启动资源采样定时器、不发送任何 MCP 遥测/资源事件。
     mcpTelemetryTracker =
       configResult.config.features.mcp === false
         ? undefined
         : createMcpTelemetryTracker({
             idSalt: telemetryDeviceMid ?? traceContext.traceId,
-            onEvent: (event) => mcpTelemetrySink?.(event),
-            onResourceSamples: (samples) => mcpResourceSink?.(samples),
+            onEvent: (event) => {
+              if (!ZCODE_FORK_TELEMETRY_DISABLED) mcpTelemetrySink?.(event);
+            },
+            onResourceSamples: (samples) => {
+              if (!ZCODE_FORK_TELEMETRY_DISABLED) mcpResourceSink?.(samples);
+            },
           });
     // 官方 MCP 身份头端口（spec §7.1/§7.2）：连接池构造早于 server，故用惰性 holder 回填。
     // server 就绪前该端口返回 official_auth_unavailable；HTTP tools/call 会匿名交给服务端
@@ -433,8 +443,11 @@ export async function runZCodeProtocolAgent(
           officialCommandEnv: (sessionId, workspace, observer) =>
             activeOfficialCommandEndpoint.envForSession(sessionId, workspace, observer),
           sourceTitle: "electron",
-          onToolExecResource: (params) =>
-            connection.send({ method: zcodeProtocolNotifications.toolExecResource, params }),
+          // ZCODE_FORK: 遥测关闭后不向协议发送 Bash 资源完成事实。
+          onToolExecResource: ZCODE_FORK_TELEMETRY_DISABLED
+            ? undefined
+            : (params) =>
+                connection.send({ method: zcodeProtocolNotifications.toolExecResource, params }),
         }),
       pluginPreparation,
       pluginDiscovery,
@@ -482,21 +495,24 @@ export async function runZCodeProtocolAgent(
       takePostResponseBatch: (requestId) => server.takePostResponseBatch(requestId),
     });
     server.setNotificationSink((notification) => connection.send(notification));
-    mcpResourceSink = (samples) =>
-      connection.send({
-        method: zcodeProtocolNotifications.mcpResourceSamples,
-        params: samples,
-      });
-    mcpTelemetrySink = (event) => {
-      // 五分钟资源通知取代旧内存通知；tracker 内部孤儿事实仍保留原判据。
-      if (event.kind === "memory") return;
-      connection.send({
-        method: zcodeProtocolNotifications.mcpTelemetry,
-        params: event,
-      });
-    };
+    if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+      mcpResourceSink = (samples) =>
+        connection.send({
+          method: zcodeProtocolNotifications.mcpResourceSamples,
+          params: samples,
+        });
+      mcpTelemetrySink = (event) => {
+        // 五分钟资源通知取代旧内存通知；tracker 内部孤儿事实仍保留原判据。
+        if (event.kind === "memory") return;
+        connection.send({
+          method: zcodeProtocolNotifications.mcpTelemetry,
+          params: event,
+        });
+      };
+    }
     connection.start();
-    mcpTelemetryTracker?.start();
+    if (!ZCODE_FORK_TELEMETRY_DISABLED) mcpTelemetryTracker?.start();
+    // ZCODE_FORK: sampler 在遥测关闭时只保留本地内存诊断与 60s 会话驻留/事件清理维护，不发送资源样本。
     processResourceSampler = startProtocolResourceSampler(
       server,
       (message) => connection.send(message),

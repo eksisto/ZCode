@@ -1,6 +1,7 @@
 import type { Logger } from "@zcode/contracts";
 import { startCliMemoryDiagnostics } from "@zcode/adapters/memory-diagnostics";
 import {
+  ZCODE_FORK_TELEMETRY_DISABLED,
   createMemorySampleWriteGate,
   memoryUsageToSampleFields,
   zcodeProtocolNotifications,
@@ -24,10 +25,13 @@ export function startProtocolResourceSampler(
     const memoryDiagnosticsGate = createMemorySampleWriteGate();
     const sampler = createZCodeProcessResourceSampler({
       onSample: (sample, memoryUsage) => {
-        send({
-          method: zcodeProtocolNotifications.processResourceSample,
-          params: sample,
-        });
+        // ZCODE_FORK: 遥测关闭后不发送进程资源样本，但仍执行 60s 会话驻留/事件清理维护。
+        if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+          send({
+            method: zcodeProtocolNotifications.processResourceSample,
+            params: sample,
+          });
+        }
         // resident session TTL / 水位收敛借用资源采样节拍（60s）作兜底，不新增定时器；
         // sampler 对 onSample 已有异常兜底，单次 rebalance 失败不影响遥测上报。
         server.rebalanceResidentSessions();

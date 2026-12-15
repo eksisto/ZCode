@@ -1,4 +1,4 @@
-import { HostResponseTypes } from "@zcode/shared";
+import { HostResponseTypes, ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import { registerHostToolExecResourceTelemetry } from "./hostToolExecResourceTelemetry.js";
 import { registerHostMcpResourceTelemetry } from "./hostMcpResourceTelemetry.js";
 import type { IDisposable } from "@zcode/rpc";
@@ -47,6 +47,10 @@ function disposeAll(registrations: IDisposable[]): void {
 export function registerHostServiceResourceTelemetry(
   options: RegisterHostServiceResourceTelemetryOptions,
 ): IDisposable {
+  // ZCODE_FORK: 遥测关闭后不订阅 CLI/MCP 资源、MCP 生命周期与远端会话遥测。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    return NO_TELEMETRY;
+  }
   // 旧 Server 的未知事件异常发生在对端异步读循环，下面的本地 try/catch 无法保护它；
   // 因此缺能力时必须在获取服务、发送任何 EventListen 之前退出。
   if (

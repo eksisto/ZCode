@@ -10,7 +10,11 @@
  * 每次读数只贡献一个 heap 样本（交付即清空），不拿旧值充当当前事实。
  */
 
-import { nodeSelfResourceSampleSchema, type ProcessResourceRole } from "@zcode/shared";
+import {
+  ZCODE_FORK_TELEMETRY_DISABLED,
+  nodeSelfResourceSampleSchema,
+  type ProcessResourceRole,
+} from "@zcode/shared";
 import type { ProcessResourceSampleSource } from "./processResourceSampleSources.js";
 
 /** 角色 → 尚未交付的 heap 读数（KB）。 */
@@ -22,6 +26,8 @@ const pendingHeapUsedKb = new Map<ProcessResourceRole, number>();
  * 非法消息（字段缺失、类型错误、夹带多余字段）直接丢弃，不抛错。
  */
 function ingest(role: ProcessResourceRole, raw: unknown): void {
+  // ZCODE_FORK: 遥测关闭后不摄入 Host/Scheduler heap 样本。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   const parsed = nodeSelfResourceSampleSchema.safeParse(raw);
   if (!parsed.success) {
     return;

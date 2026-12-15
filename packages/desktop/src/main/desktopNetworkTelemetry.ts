@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- 网络指标采集/聚合/ARMS 上报 */
 import armsRum from "@arms/rum-electron";
-import { mapZCodeEnvToArmsRumEnv } from "@zcode/shared";
+import { mapZCodeEnvToArmsRumEnv, ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import type { NetworkObservation } from "@zcode/rpc";
 import {
   flushInterfaceNetworkStats,
@@ -58,7 +58,7 @@ function reportNetworkCustom(
   metricValue: number,
   properties: Record<string, string | number | boolean | undefined>,
 ): void {
-  if (!globalContext) {
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !globalContext) {
     return;
   }
 
@@ -125,7 +125,7 @@ function flushNetworkReports(logger: NetworkLogger): void {
 export function ingestArmsApiEventsFromBatch(
   events: Array<Record<string, unknown>> | undefined,
 ): void {
-  if (!events?.length) {
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !events?.length) {
     return;
   }
   for (const event of events) {
@@ -134,6 +134,7 @@ export function ingestArmsApiEventsFromBatch(
 }
 
 export function ingestHostNetworkObservations(observations: NetworkObservation[]): void {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   for (const observation of observations) {
     recordNetworkObservation(observation);
   }
@@ -147,6 +148,7 @@ export function noteWebRemoteRelayConnectAttempt(
   ok: boolean,
   options?: { error?: unknown; attempt?: number },
 ): void {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   recordNetworkObservation({
     transport: "websocket",
     interface: WEB_REMOTE_RELAY_INTERFACE,
@@ -158,6 +160,7 @@ export function noteWebRemoteRelayConnectAttempt(
 }
 
 export function noteWebRemoteRelayReconnect(): void {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   recordNetworkObservation({
     transport: "websocket",
     interface: WEB_REMOTE_RELAY_INTERFACE,
@@ -181,6 +184,7 @@ function classifyWsError(error: unknown): string {
 }
 
 export function configureDesktopNetworkTelemetry(context: NetworkGlobalContext): void {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   globalContext = context;
   armsRum.setConfig("properties", {
     device_mid: context.deviceMid,
@@ -191,6 +195,7 @@ export function configureDesktopNetworkTelemetry(context: NetworkGlobalContext):
 }
 
 export function registerDesktopNetworkTelemetry(logger: NetworkLogger): void {
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   stopDesktopNetworkTelemetry();
   resetNetworkTelemetryAggregator();
 

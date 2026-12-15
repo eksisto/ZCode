@@ -1,0 +1,151 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: win
+            arch: x64
+            runner: windows-latest
+            artifact: zcode-win-x64
+          - label: Linux x64
+            os: linux
+            arch: x64
+            runner: ubuntu-22.04
+            artifact: zcode-linux-x64
+          - label: macOS arm64
+            os: mac
+            arch: arm64
+            runner: macos-latest
+            artifact: zcode-mac-arm64
+    env:
+      ZCODE_ENV: production
+      ZCODE_TARGET_OS: ${{ matrix.os }}
+      ZCODE_TARGET_ARCH: ${{ matrix.arch }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
+      ELECTRON_BUILDER_BINARIES_MIRROR: https://github.com/electron-userland/electron-builder-binaries/releases/download/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: pnpm
+
+      - name: Install Linux packaging dependencies
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            rpm fakeroot dpkg-dev xz-utils zstd libarchive-tools
+
+      - name: Check Linux rpmbuild availability
+        if: matrix.os == 'linux'
+        run: command -v rpmbuild
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare runtime assets
+        run: pnpm --filter @zcode/desktop run prepare:runtime-assets
+
+      - name: Build desktop application
+        run: pnpm --filter @zcode/desktop run build:no-runtime-assets
+
+      - name: Build installer
+        run: pnpm --filter @zcode/desktop run bundle -- --os ${{ matrix.os }} --arch ${{ matrix.arch }} --skip-prepare --skip-build
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            packages/desktop/dist/*.exe
+            packages/desktop/dist/*.dmg
+            packages/desktop/dist/*.zip
+            packages/desktop/dist/*.AppImage
+            packages/desktop/dist/*.deb
+            packages/desktop/dist/*.rpm
+            packages/desktop/dist/*.pkg.tar.zst
+            packages/desktop/dist/*.blockmap
+            packages/desktop/dist/latest*.yml
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: zcode-*
+          merge-multiple: true
+          path: release-artifacts
+
+      - name: Prepare checksums
+        run: |
+          mkdir -p release-upload
+          find release-artifacts -type f -print0 \
+            | xargs -0 -I{} cp "{}" release-upload/
+          cd release-upload
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS.txt
+          ls -lah
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            version="$(node -p "require('./package.json').version")"
+            tag="v${version}"
+          fi
+          echo "Release tag: ${tag}"
+
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" release-upload/* --clobber
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            gh release create "${tag}" release-upload/* \
+              --title "ZCode ${tag}" \
+              --generate-notes
+          else
+            gh release create "${tag}" release-upload/* \
+              --target "${GITHUB_SHA}" \
+              --title "ZCode ${tag}" \
+              --generate-notes
+          fi

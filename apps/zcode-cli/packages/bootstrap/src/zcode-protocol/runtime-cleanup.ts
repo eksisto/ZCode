@@ -1,6 +1,7 @@
 import type { Logger, McpPort } from "@zcode/contracts";
 import type { McpConnectionPool, McpTelemetryTracker } from "@zcode/adapters/mcp";
 import type { SqliteSessionStore } from "@zcode/adapters/storage";
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import { shutdownPreparedModelTelemetry } from "@zcode/telemetry";
 import { closeSessionStore } from "../app/session-store.js";
 import type { NodeReplBrowserBroker } from "../app/node-repl-browser-broker.js";
@@ -65,6 +66,9 @@ export async function cleanupProtocolRuntime(options: {
       if (options.sessionStore) closeSessionStore(options.sessionStore);
     }),
     step("provider_registry", () => options.providerRegistryRuntime?.dispose()),
-    step("telemetry", () => shutdownPreparedModelTelemetry()),
+    // ZCODE_FORK: 遥测关闭时没有创建 OTLP Owner，不调用其 shutdown。
+    step("telemetry", () =>
+      ZCODE_FORK_TELEMETRY_DISABLED ? undefined : shutdownPreparedModelTelemetry(),
+    ),
   ]);
 }

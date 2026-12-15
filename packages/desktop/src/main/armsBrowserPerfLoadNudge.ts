@@ -1,3 +1,4 @@
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import type { WebContents } from "electron";
 
 /**
@@ -38,6 +39,8 @@ export const ARMS_BROWSER_PERF_LOAD_NUDGE_SCRIPT = `(function () {
 })();`;
 
 export function scheduleArmsBrowserPerfLoadNudge(webContents: WebContents): void {
+  // ZCODE_FORK: ARMS 关闭后不再向 Renderer 注入 load nudge 脚本。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   const nudge = (): void => {
     if (webContents.isDestroyed()) {
       return;

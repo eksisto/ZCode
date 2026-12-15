@@ -1,5 +1,6 @@
 import {
   HostResponseTypes,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   resolveWorkspaceTelemetryDetail,
   type AutomationSessionCreateTelemetry,
 } from "@zcode/shared";
@@ -16,6 +17,8 @@ export function reportHostSessionCreate(
     workspaceIdentity?: string;
   },
 ): void {
+  // ZCODE_FORK: 遥测关闭后不生成 session_create 事件。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   try {
     const locale = Intl.DateTimeFormat().resolvedOptions();
     const event: AutomationSessionCreateTelemetry = {

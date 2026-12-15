@@ -1,3 +1,5 @@
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
+
 export interface ArmsUserIdentitySyncDeps {
   /** 设备维度 id，直接作为 ARMS user.name 上报 */
   deviceMid: string;
@@ -24,7 +26,8 @@ export function createArmsUserIdentitySync(
   let lastWrittenName: string | null = null;
 
   function refresh(): void {
-    if (deps.deviceMid === lastWrittenName) {
+    // ZCODE_FORK: ARMS 未初始化时不写 user 配置。
+    if (ZCODE_FORK_TELEMETRY_DISABLED || deps.deviceMid === lastWrittenName) {
       return;
     }
     lastWrittenName = deps.deviceMid;

@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import sharedPackage from "../../../../../packages/shared/package.json" with { type: "json" };
 import { stageBuiltinProviderConfig } from "../../../../../scripts/builtin-provider-config.mjs";
 import { stageThirdPartyNotices } from "../../../../../scripts/third-party-notices.mjs";
+import { createForkTelemetryEsbuildPlugin } from "../../../../../scripts/fork-telemetry-esbuild-plugin.mjs";
 
 const cliRoot = resolve(import.meta.dirname, "..");
 const projectRoot = resolve(cliRoot, "../..");
@@ -202,7 +203,11 @@ export const buildCli = async ({
     logLevel: "info",
     minify,
     metafile: true,
-    plugins: [createZodDedupePlugin({ expectedV4Version: await readZodBuildVersion() })],
+    plugins: [
+      // ZCODE_FORK: fork 永久关闭遥测，CLI agent bundle 不携带 ARMS / OTel SDK。
+      createForkTelemetryEsbuildPlugin(),
+      createZodDedupePlugin({ expectedV4Version: await readZodBuildVersion() }),
+    ],
     outfile,
     platform: "node",
     sourcemap,

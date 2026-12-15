@@ -18,6 +18,13 @@ const { resolveBuildTimeConfig, createBuildTimeConfigDefines } = await import(
 const buildTimeConfigDefines = createBuildTimeConfigDefines(
   await resolveBuildTimeConfig(process.env),
 );
+const { createForkTelemetryEsbuildPlugin } = await import(
+  pathToFileURL(resolve(import.meta.dirname, "../../scripts/fork-telemetry-esbuild-plugin.mjs")).href
+);
+// ZCODE_FORK: 打包时把 ARMS / OTel SDK 替换为无副作用 stub，避免安装包携带遥测 SDK。
+const forkTelemetryEsbuildPlugins = () => [createForkTelemetryEsbuildPlugin()];
+// tsup 会把 package.json dependencies 自动标为 external；先声明 noExternal 放行给 stub 插件。
+const forkTelemetryNoExternal = [/^@arms\/rum-electron(?:\/|$)/, /^@opentelemetry\//];
 
 const buildMetadata = getBuildMetadata();
 
@@ -100,6 +107,8 @@ export function resolveBuildRemoteCdnReleaseRoots(runtimeEnv: Record<string, str
 export function resolveBuildPackagedAgentTelemetryEnv(
   runtimeEnv: Record<string, string | undefined>,
 ): Record<string, string> {
+  // ZCODE_FORK: 遥测关闭，不向安装包编译 Agent OTLP 配置，也不因缺少 OTLP 配置阻塞构建。
+  if (runtimeEnv.ZCODE_FORK_TELEMETRY_DISABLED !== "0") return {};
   const endpoint = runtimeEnv.ZCODE_PACKAGED_AGENT_OTEL_ENDPOINT?.trim();
   const headers = runtimeEnv.ZCODE_PACKAGED_AGENT_OTEL_HEADERS?.trim();
   const serviceName =
@@ -287,8 +296,10 @@ export default defineConfig([
       // electron-builder 又会排除 node_modules/@zcode，导致安装包启动即 ERR_MODULE_NOT_FOUND。
       // producer 的 JS broker 必须跟随 services 一起内联，原生 addon 仍只存在于独立 Helper。
       "@zcode/zcode-cua",
+      ...forkTelemetryNoExternal,
     ],
     define: createMainDefines(),
+    esbuildPlugins: forkTelemetryEsbuildPlugins(),
     // 修复原因：main/host 同时 watch 且共享 out 根目录时，默认 chunk 命名会互相覆盖，
     // 可能让 main 的 import 指向被 host 刚重写的 chunk，触发“缺少命名导出”的偶发启动报错。
     // 这里按目标分目录输出 chunk，确保并发构建下产物隔离。
@@ -318,9 +329,10 @@ export default defineConfig([
     removeNodeProtocol: false,
     target: "node22",
     external: ["electron"],
-    noExternal: ["@zcode/shared"],
+    noExternal: ["@zcode/shared", ...forkTelemetryNoExternal],
     outExtension: () => ({ js: ".cjs" }),
     define: createSharedDefines(),
+    esbuildPlugins: forkTelemetryEsbuildPlugins(),
     esbuildOptions(options) {
       applyDesktopTsupEsbuildSecurityOptions(options);
     },
@@ -375,8 +387,10 @@ export default defineConfig([
       "@zcode/provider",
       "@zcode/provider-node",
       "@zcode/zcode-cua",
+      ...forkTelemetryNoExternal,
     ],
     define: createSharedDefines(),
+    esbuildPlugins: forkTelemetryEsbuildPlugins(),
     // 与 main 保持一致的 chunk 隔离策略，避免 host/main 产物相互覆盖。
     esbuildOptions(options) {
       applyDesktopTsupEsbuildSecurityOptions(options);
@@ -406,8 +420,10 @@ export default defineConfig([
       "@zcode/provider",
       "@zcode/provider-node",
       "@zcode/zcode-cua",
+      ...forkTelemetryNoExternal,
     ],
     define: createSharedDefines(),
+    esbuildPlugins: forkTelemetryEsbuildPlugins(),
     esbuildOptions(options) {
       applyDesktopTsupEsbuildSecurityOptions(options);
       options.chunkNames = "scheduler/chunk-[hash]";

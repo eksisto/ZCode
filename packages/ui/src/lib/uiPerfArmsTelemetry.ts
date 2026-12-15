@@ -1,5 +1,6 @@
 import {
   sanitizeTelemetryModelValue,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   type ArmsCustomEventPayload,
   type IPlatformService,
   type LaunchMarks,
@@ -60,7 +61,7 @@ function sanitizeModelProperty(
 
 // 原因:ARMS 属观测链路,UI 主流程(启动/发送/渲染)不得因埋点失败而中断。
 function emit(payload: ArmsCustomEventPayload): void {
-  if (!armsReporter) {
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !armsReporter) {
     return;
   }
   const sanitized: ArmsCustomEventPayload = {

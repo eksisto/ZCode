@@ -10,7 +10,12 @@ import {
   PeriodicExportingMetricReader,
 } from "@opentelemetry/sdk-metrics";
 import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace-base";
-import { LOCAL_TTFT_BUCKETS_MS, localTtftBatchSchema, type LocalTtftBatch } from "@zcode/shared";
+import {
+  LOCAL_TTFT_BUCKETS_MS,
+  ZCODE_FORK_TELEMETRY_DISABLED,
+  localTtftBatchSchema,
+  type LocalTtftBatch,
+} from "@zcode/shared";
 import {
   createRendererActionTraceExporter,
   parseRendererActionTraceHeaders,
@@ -27,6 +32,13 @@ export function createLocalTtftExporter(options: {
   version: string;
   logger: { warn(...args: unknown[]): void };
 }) {
+  // ZCODE_FORK: 遥测关闭后不创建 OTLP metric/trace exporter，也不启动任何队列。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    return {
+      enqueue(_input: unknown): void {},
+      async shutdown(): Promise<void> {},
+    };
+  }
   const exporter = createRendererActionTraceExporter(options.env);
   const endpoint =
     validHttpUrl(options.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) ??

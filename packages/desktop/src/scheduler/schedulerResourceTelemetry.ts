@@ -7,6 +7,7 @@
  * 零外部进程；定时器 unref，不延长进程寿命。
  */
 
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import {
   createNodeSelfResourceSampler,
   NODE_SELF_RESOURCE_SAMPLE_INTERVAL_MS,
@@ -36,6 +37,10 @@ export interface SchedulerResourceTelemetry {
 export function startSchedulerResourceTelemetry(
   options: StartSchedulerResourceTelemetryOptions,
 ): SchedulerResourceTelemetry {
+  // ZCODE_FORK: 遥测关闭后不启动 scheduler 资源采样定时器。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    return { stop() {} };
+  }
   const sampler = createNodeSelfResourceSampler(options);
   const readMemoryUsage = options.readMemoryUsage ?? (() => process.memoryUsage());
   const timer = options.timer ?? {

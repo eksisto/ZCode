@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from "electron";
 import {
   DISABLED_RENDERER_ACTION_TRACE_CONFIG,
   PlatformChannels,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   type RendererActionTraceConfigV1,
 } from "@zcode/shared";
 import type { RendererActionTraceBroker } from "./rendererActionTraceBroker.js";
@@ -18,6 +19,8 @@ export function registerRendererActionTraceIpc(options: {
     warn(...args: unknown[]): void;
   };
 }): () => void {
+  // ZCODE_FORK: 遥测关闭后不注册 action trace IPC 与 60s 配置刷新定时器。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return () => {};
   type RendererInstanceBinding = {
     current?: string;
     stale: Set<string>;

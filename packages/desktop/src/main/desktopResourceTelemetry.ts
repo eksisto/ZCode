@@ -4,6 +4,7 @@ import {
   createMemorySampleWriteGate,
   formatMemorySampleLine,
   mapZCodeEnvToArmsRumEnv,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   memoryUsageToSampleFields,
   type MemorySample,
   type MemorySampleWriteGate,
@@ -154,6 +155,7 @@ function reportResourceCustom(
     return;
   }
 
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   try {
     armsRum.sendCustom(payload);
   } catch (error) {
@@ -177,7 +179,7 @@ export function ingestToolExecResource(
   raw: unknown,
   runtimeSurface: ProcessResourceRuntimeSurface,
 ): void {
-  if (!globalContext) return;
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !globalContext) return;
   const parsed = zcodeToolExecResourceSchema.safeParse(raw);
   if (!parsed.success) return;
   const sample = parsed.data;
@@ -416,6 +418,8 @@ function flushResourceReports(logger: ResourceLogger): void {
 }
 
 export function configureDesktopResourceTelemetry(context: ResourceGlobalContext): void {
+  // ZCODE_FORK: 遥测关闭时不配置 ARMS 资源属性。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   recentToolExecCompletions.clear();
   processResourceWindows.clear();
   processResourceSystemWindow.clear();
@@ -438,6 +442,8 @@ export function registerDesktopResourceTelemetry(
    */
   options?: { reportIntervalMs?: number; readSelfClockMs?: () => number },
 ): void {
+  // ZCODE_FORK: 遥测关闭时不启动 10s 资源采样与 5min 上报定时器。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   stopDesktopResourceTelemetry();
   agentMetricProbeDisabledAuditLogged = false;
   memoryLogTick = 0;

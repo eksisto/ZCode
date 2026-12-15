@@ -97,6 +97,7 @@ import {
   type appSettingsPatchSchema,
   PlatformChannels,
   ZCODE_ENV,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   ZCODE_PRODUCT_FLAVOR,
   ZCODE_AUTO_UPDATE_ENABLED,
   DEFAULT_ZCODE_ENDPOINT_ORIGIN,
@@ -1069,6 +1070,7 @@ const appTelemetryRuntime = createAppTelemetryRuntime({
 
 const reportRemoteConversationTelemetry = createRemoteConversationTelemetryDispatcher(
   async (event) => {
+    if (ZCODE_FORK_TELEMETRY_DISABLED) return;
     const locale = Intl.DateTimeFormat().resolvedOptions();
     const context = appTelemetryRuntime.getLatestRendererContext() ?? {
       clientTimezone: locale.timeZone,
@@ -1082,6 +1084,8 @@ const reportRemoteConversationTelemetry = createRemoteConversationTelemetryDispa
 );
 
 function reportRemoteUsageEventForRenderer(rendererId: number, event: TelemetryEventPayload): void {
+  // ZCODE_FORK: 遥测关闭后丢弃远程用量事件。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   const context =
     appTelemetryRuntime.getRendererContext(rendererId) ??
     appTelemetryRuntime.getLatestRendererContext();
@@ -1174,9 +1178,12 @@ const localTtftExporter = createLocalTtftExporter({
   version: ZCODE_VERSION || app.getVersion(),
   logger,
 });
-ipcMain.on(PlatformChannels.ReportLocalTtftBatch, (_event, batch: unknown) =>
-  localTtftExporter.enqueue(batch),
-);
+// ZCODE_FORK: 遥测关闭后不注册 Renderer local TTFT 批处理 IPC。
+if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+  ipcMain.on(PlatformChannels.ReportLocalTtftBatch, (_event, batch: unknown) =>
+    localTtftExporter.enqueue(batch),
+  );
+}
 const rendererActionTraceBroker = createRendererActionTraceBroker({
   exporter: createRendererActionTraceExporter({
     ...hostProcessLocalEnv,
@@ -1187,7 +1194,9 @@ const rendererActionTraceBroker = createRendererActionTraceBroker({
 let disposeRendererActionTraceIpc: (() => void) | undefined;
 const armsUserIdentitySync = createArmsUserIdentitySync({
   deviceMid,
-  setUser: (user) => armsRum.setConfig("user", user),
+  setUser: (user) => {
+    if (!ZCODE_FORK_TELEMETRY_DISABLED) armsRum.setConfig("user", user);
+  },
 });
 const webRemoteControlAppVersion = ZCODE_VERSION || app.getVersion();
 const defaultZCodeEndpointUrls = buildZCodeEndpointUrls(DEFAULT_ZCODE_ENDPOINT_ORIGIN, {
@@ -1322,7 +1331,7 @@ const webRemoteControlManager = createWebRemoteControlManager({
       );
   },
   reportRendererTelemetryEvent: (event) => {
-    void appTelemetryCore.reportEvent(event).catch(() => {});
+    if (!ZCODE_FORK_TELEMETRY_DISABLED) void appTelemetryCore.reportEvent(event).catch(() => {});
   },
   reportRemoteUsageEvent: (windowId, event) => {
     const win = BrowserWindow.fromId(windowId);
@@ -2416,13 +2425,19 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
           onMcpTelemetry: (message) =>
             reportMcpTelemetryToArms(message.event, message.runtimeSurface),
           onPluginTelemetry: (message) => {
-            void appTelemetryCore.reportEvent(message.event).catch(() => {});
+            if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+              void appTelemetryCore.reportEvent(message.event).catch(() => {});
+            }
           },
           onRemoteConversationTelemetry: (message) => {
-            void reportRemoteConversationTelemetry(message.event);
+            if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+              void reportRemoteConversationTelemetry(message.event);
+            }
           },
           onSessionCreateTelemetry: (message) => {
-            void appTelemetryCore.reportEvent(message.event).catch(() => {});
+            if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+              void appTelemetryCore.reportEvent(message.event).catch(() => {});
+            }
           },
           onCronRunResult: forwardCronRunResult,
           onOffPeakRunResult: forwardOffPeakRunResult,

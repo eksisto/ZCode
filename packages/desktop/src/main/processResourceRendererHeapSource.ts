@@ -15,7 +15,11 @@
  */
 
 import { ipcMain } from "electron";
-import { PlatformChannels, rendererHeapSampleSchema } from "@zcode/shared";
+import {
+  PlatformChannels,
+  ZCODE_FORK_TELEMETRY_DISABLED,
+  rendererHeapSampleSchema,
+} from "@zcode/shared";
 import type { ProcessResourceSampleSource } from "./processResourceSampleSources.js";
 import { isMainApplicationWindowWebContents } from "./resourceManagerWindow.js";
 
@@ -27,7 +31,7 @@ const pendingHeapUsedKb = new Map<number, number>();
  * 非法消息（字段缺失、类型错误、夹带路径等多余字段）直接丢弃，不抛错。
  */
 export function ingestRendererHeapSample(webContentsId: number, raw: unknown): void {
-  if (!isMainApplicationWindowWebContents(webContentsId)) {
+  if (ZCODE_FORK_TELEMETRY_DISABLED || !isMainApplicationWindowWebContents(webContentsId)) {
     return;
   }
   const parsed = rendererHeapSampleSchema.safeParse(raw);
@@ -39,6 +43,8 @@ export function ingestRendererHeapSample(webContentsId: number, raw: unknown): v
 
 /** preload 桥的 main 侧落点：只监听单向 send，不提供 invoke。 */
 export function registerRendererHeapSampleIpc(): void {
+  // ZCODE_FORK: 遥测关闭后不注册 renderer heap 采样 IPC。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return;
   // 这条通道只允许一个监听器：重复注册不叠加，避免同一条样本被摄入多次。
   ipcMain.removeAllListeners(PlatformChannels.ReportRendererHeapSample);
   ipcMain.on(PlatformChannels.ReportRendererHeapSample, (event, payload: unknown) => {

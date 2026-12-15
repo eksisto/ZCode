@@ -233,6 +233,14 @@ it("DMG contents 不得引用镜像内生成的隐藏文件", async () => {
   expect(generatedHiddenFiles).toEqual([]);
 });
 
+it("fork 打包规则排除 ARMS / OpenTelemetry SDK", async () => {
+  const { default: config } = await import("../electron-builder.config.js");
+  const files = config.files as string[];
+
+  expect(files).toContain("!**/node_modules/@arms/**");
+  expect(files).toContain("!**/node_modules/@opentelemetry/**");
+});
+
 it("files 规则裁剪已核实为构建期的依赖，且保留 @babel/runtime", async () => {
   const { default: config } = await import("../electron-builder.config.js");
   const files = config.files as string[];

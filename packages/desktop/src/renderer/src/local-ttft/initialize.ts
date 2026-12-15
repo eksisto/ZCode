@@ -1,8 +1,13 @@
-import type { IPlatformService, LocalTtftRecord } from "@zcode/shared";
+import { ZCODE_FORK_TELEMETRY_DISABLED, type IPlatformService, type LocalTtftRecord } from "@zcode/shared";
 import { LocalTtftObserver, setLocalTtftObserver } from "@zcode/ui";
 
 /** 本地日志默认开启；原有云端出口选择在发送开始时冻结。 */
 export function initializeDesktopLocalTtft(platform: IPlatformService): () => void {
+  // ZCODE_FORK: 遥测关闭后不启动 Renderer local TTFT 观察器、清空全局 observer。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    setLocalTtftObserver(undefined);
+    return () => {};
+  }
   const rendererInstanceId = crypto.randomUUID();
   let records: LocalTtftRecord[] = [];
   let sequence = 0;

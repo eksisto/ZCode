@@ -1,5 +1,6 @@
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import type { SpanExporter } from "@opentelemetry/sdk-trace-base";
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 
 type EnvRecord = Record<string, string | undefined>;
 
@@ -29,6 +30,8 @@ export function parseRendererActionTraceHeaders(
 }
 
 export function createRendererActionTraceExporter(env: EnvRecord): SpanExporter | undefined {
+  // ZCODE_FORK: 遥测关闭后不创建 OTLP trace exporter。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) return undefined;
   const endpoint = resolveRendererActionTraceEndpoint(env);
   if (!endpoint) return undefined;
   return new OTLPTraceExporter({

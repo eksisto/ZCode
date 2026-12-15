@@ -10,6 +10,7 @@ import {
   hostRemoteWorkspaceConnectFailedResponseSchema,
   normalizeUnknownError,
   InternalChannels,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   isPublicZCodeErrorCode,
   isTrustedCodingPlanWebviewOrigin,
   PlatformChannels,
@@ -267,6 +268,7 @@ export function registerRemoteIpcHandlers(options: {
   listSSHConfigAliases: () => Promise<unknown[]>;
 }) {
   function reportRemoteUsageEvent(rendererId: number, event: TelemetryEventPayload): void {
+    if (ZCODE_FORK_TELEMETRY_DISABLED) return;
     try {
       options.reportRemoteUsageEvent(rendererId, event);
     } catch (error) {
@@ -285,8 +287,11 @@ export function registerRemoteIpcHandlers(options: {
   configureRemoteUsageArmsTelemetry({
     armsCustomContext: options.armsCustomContext,
     getRemoteConnectionStats: options.getRemoteConnectionStats,
-    sendCustom: (payload) =>
-      armsRum.sendCustom(payload as Parameters<typeof armsRum.sendCustom>[0]),
+    sendCustom: (payload) => {
+      if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+        armsRum.sendCustom(payload as Parameters<typeof armsRum.sendCustom>[0]);
+      }
+    },
     e2eController: finalArmsCustomEventE2E,
     logger: options.logger,
   });
@@ -403,6 +408,7 @@ export function registerRemoteIpcHandlers(options: {
   });
 
   ipcMain.on(PlatformChannels.SyncTelemetryContext, (event, context: unknown) => {
+    if (ZCODE_FORK_TELEMETRY_DISABLED) return;
     const result = telemetryRendererContextSchema.safeParse(context);
     if (!result.success) return;
     options.appTelemetryRuntime.syncRendererContext({
@@ -412,6 +418,7 @@ export function registerRemoteIpcHandlers(options: {
   });
 
   ipcMain.handle(PlatformChannels.ReportTelemetryEvent, async (_event, payload: unknown) => {
+    if (ZCODE_FORK_TELEMETRY_DISABLED) return;
     const result = rendererTelemetryEventPayloadSchema.safeParse(payload);
     if (!result.success) {
       options.logger.warn(
@@ -425,6 +432,7 @@ export function registerRemoteIpcHandlers(options: {
   });
 
   ipcMain.handle(PlatformChannels.ReportArmsCustomEvent, async (event, payload: unknown) => {
+    if (ZCODE_FORK_TELEMETRY_DISABLED) return;
     const result = armsCustomEventPayloadSchema.safeParse(payload);
     if (!result.success) {
       options.logger.warn(
@@ -456,8 +464,11 @@ export function registerRemoteIpcHandlers(options: {
         e2eController: finalArmsCustomEventE2E,
         // FinalArmsCustomEventPayload 是 SDK RumCustomEvent 的收窄子集；SDK 额外要求
         // BaseObject 索引签名，但这里不会动态追加未声明字段。
-        sendCustom: (payload) =>
-          armsRum.sendCustom(payload as Parameters<typeof armsRum.sendCustom>[0]),
+        sendCustom: (payload) => {
+          if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+            armsRum.sendCustom(payload as Parameters<typeof armsRum.sendCustom>[0]);
+          }
+        },
       });
     } catch (error) {
       options.logger.warn(

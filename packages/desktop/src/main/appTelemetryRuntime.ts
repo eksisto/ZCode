@@ -1,4 +1,4 @@
-import type { TelemetryRendererContext } from "@zcode/shared";
+import { ZCODE_FORK_TELEMETRY_DISABLED, type TelemetryRendererContext } from "@zcode/shared";
 
 interface StartupCoordinatorLike {
   onRendererReady(input: { hasPendingOAuthCallback: boolean; rendererId: number }): boolean;
@@ -37,6 +37,7 @@ export function createAppTelemetryRuntime({
   let interactive = false;
 
   function reportDailyActive(context: TelemetryRendererContext): void {
+    if (ZCODE_FORK_TELEMETRY_DISABLED) return;
     void telemetryCore.reportAppDailyActive(context).catch((error) => {
       onError?.(error);
     });
@@ -50,10 +51,10 @@ export function createAppTelemetryRuntime({
     reportDailyActive(latestRendererContext);
   }
 
-  const dailyActiveHeartbeat = setIntervalFn(
-    maybeReportDailyActive,
-    dailyActiveHeartbeatIntervalMs,
-  );
+  // ZCODE_FORK: 遥测关闭时不创建日活心跳定时器。
+  const dailyActiveHeartbeat = ZCODE_FORK_TELEMETRY_DISABLED
+    ? 0
+    : setIntervalFn(maybeReportDailyActive, dailyActiveHeartbeatIntervalMs);
   if (typeof dailyActiveHeartbeat === "object") {
     dailyActiveHeartbeat.unref?.();
   }
@@ -69,10 +70,12 @@ export function createAppTelemetryRuntime({
     }
 
     pendingStartupTelemetryRendererId = null;
-    void telemetryCore.reportAppLaunch(context).catch((error) => {
-      onError?.(error);
-    });
-    reportDailyActive(context);
+    if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+      void telemetryCore.reportAppLaunch(context).catch((error) => {
+        onError?.(error);
+      });
+      reportDailyActive(context);
+    }
   }
 
   function markStartupTelemetryPending(rendererId: number): void {
@@ -116,7 +119,7 @@ export function createAppTelemetryRuntime({
     },
 
     dispose(): void {
-      clearIntervalFn(dailyActiveHeartbeat);
+      if (!ZCODE_FORK_TELEMETRY_DISABLED) clearIntervalFn(dailyActiveHeartbeat);
     },
   };
 }

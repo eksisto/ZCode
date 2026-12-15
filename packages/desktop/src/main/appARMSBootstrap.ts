@@ -5,6 +5,7 @@ import armsRum from "@arms/rum-electron";
 import { ZCODE_AGENT_LIFECYCLE_LOG_MARKER } from "@zcode/shared/process-diagnostic";
 import {
   ZCODE_ARMS_RUM_ENDPOINT,
+  ZCODE_FORK_TELEMETRY_DISABLED,
   ZCODE_TELEMETRY_REPORT_ENDPOINT,
   ZCODE_VERSION,
   mapZCodeEnvToArmsRumEnv,
@@ -227,16 +228,22 @@ const armsDeviceMid = ensureDesktopDeviceMidSync();
 // 须在 app.whenReady() 创建 BrowserWindow 之前 await armsInitPromise（见 index.ts）。
 // SDK 的 sendCustom 只表示入队，原 request 不检查 HTTP status。
 // 在 init 通过公开 useReporter 安装时包装传输，保留原 SDK 的过滤和序列化链路。
-const useReporter = armsRum.client.useReporter.bind(armsRum.client);
-armsRum.client.useReporter = (reporter) => {
-  const request = reporter.request.bind(reporter);
-  reporter.request = wrapStartupReporterRequest(request, {
-    acknowledged: (eventIds, delivery) =>
-      logger.info("[database-startup] telemetry delivery", { eventIds, delivery }),
-  });
-  useReporter(reporter);
-};
-export const armsInitPromise = armsRum
+// ZCODE_FORK: 遥测总开关关闭时不安装 SDK reporter、不初始化 ARMS RUM。
+if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+  const useReporter = armsRum.client.useReporter.bind(armsRum.client);
+  armsRum.client.useReporter = (reporter) => {
+    const request = reporter.request.bind(reporter);
+    reporter.request = wrapStartupReporterRequest(request, {
+      acknowledged: (eventIds, delivery) =>
+        logger.info("[database-startup] telemetry delivery", { eventIds, delivery }),
+    });
+    useReporter(reporter);
+  };
+}
+const armsRumSdk: Pick<typeof armsRum, "init"> = ZCODE_FORK_TELEMETRY_DISABLED
+  ? { init: async () => armsRum }
+  : armsRum;
+export const armsInitPromise = armsRumSdk
   .init({
     enable: ZCODE_ARMS_RUM_ENDPOINT !== "",
     version: ZCODE_VERSION,
@@ -318,7 +325,9 @@ export const armsInitPromise = armsRum
     },
   })
   .then(() => {
-    logger.info(`[arms] electron initialized env=${armsRumEnv} version=${ZCODE_VERSION}`);
+    if (!ZCODE_FORK_TELEMETRY_DISABLED) {
+      logger.info(`[arms] electron initialized env=${armsRumEnv} version=${ZCODE_VERSION}`);
+    }
   })
   .catch((error) => {
     logger.error("[arms] electron init failed:", error);

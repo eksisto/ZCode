@@ -1,4 +1,4 @@
-import { HostResponseTypes } from "@zcode/shared";
+import { HostResponseTypes, ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import { setNetworkTelemetrySink, type NetworkObservation } from "@zcode/rpc";
 
 interface HostNetworkTelemetryParentPort {
@@ -30,6 +30,11 @@ function flushHostNetworkTelemetryBatch(): void {
 export function registerHostNetworkTelemetry(
   parentPort: HostNetworkTelemetryParentPort | null | undefined,
 ): void {
+  // ZCODE_FORK: 遥测关闭后不接入 RPC 网络观测 sink，也不创建 30s 刷盘定时器。
+  if (ZCODE_FORK_TELEMETRY_DISABLED) {
+    activeParentPort = null;
+    return;
+  }
   // 修复原因：desktop host 是 Electron utility process，通信端口在 process.parentPort；
   // node:worker_threads.parentPort 在这里为 null，会导致 LLM/RPC 网络遥测批次无法发回 main。
   activeParentPort = parentPort ?? null;

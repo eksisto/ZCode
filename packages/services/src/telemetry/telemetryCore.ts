@@ -564,6 +564,8 @@ export function createTelemetryCore(dependencies: TelemetryCoreDependencies = {}
       talkId?: string;
       messageId?: string;
     }): Promise<void> {
+      // ZCODE_FORK: 端点为空的统一出口直接返回，不读取用户凭据/设备身份也不进入发送队列。
+      if (!REPORT_ENDPOINT) return Promise.resolve();
       return trackReport(
         (async () => {
           const userId = input.userId ?? (await loadUserId());
@@ -596,6 +598,8 @@ export function createTelemetryCore(dependencies: TelemetryCoreDependencies = {}
     },
 
     reportAppLaunch(context: TelemetryRendererContext): Promise<void> {
+      // ZCODE_FORK: 关闭 app_launch 上报。
+      if (!REPORT_ENDPOINT) return Promise.resolve();
       return trackReport(
         (async () => {
           const eventId = randomUUID();
@@ -620,6 +624,8 @@ export function createTelemetryCore(dependencies: TelemetryCoreDependencies = {}
     },
 
     reportAppDailyActive(context: TelemetryRendererContext): Promise<void> {
+      // ZCODE_FORK: 关闭 app_daily_active 上报，不读写 telemetry state 日活字段。
+      if (!REPORT_ENDPOINT) return Promise.resolve();
       return trackReport(
         (async () => {
           const timestamp = now();

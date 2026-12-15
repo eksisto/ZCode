@@ -1,3 +1,4 @@
+import { ZCODE_FORK_TELEMETRY_DISABLED } from "@zcode/shared";
 import type {
   ArmsCustomEventPayload,
   ArmsRumEnv,
@@ -170,7 +171,9 @@ export function dispatchFinalArmsCustomEvent(params: {
 }): { payload: FinalArmsCustomEventPayload; suppressed: boolean } {
   const payload = buildFinalArmsCustomEventPayload(params);
   params.e2eController?.record(payload);
-  const suppressed = params.e2eController?.shouldSuppress(payload.name) ?? false;
+  // ZCODE_FORK: 遥测关闭后不再调用 ARMS sendCustom，只保留 E2E 本地捕获环。
+  const suppressed =
+    ZCODE_FORK_TELEMETRY_DISABLED || (params.e2eController?.shouldSuppress(payload.name) ?? false);
   if (!suppressed) {
     params.sendCustom(payload);
   }
