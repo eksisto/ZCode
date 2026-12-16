@@ -35,18 +35,46 @@ function resolveTarArchiveArg(archivePath, cwd) {
   return toTarPosixPath(archivePath);
 }
 
+export function createWindowsZipExtractArgs(archivePath, extractDir) {
+  // Bugfix: 由 pwsh 7 启动的 Node 会把 PowerShell 7 的 PSModulePath 传给 Windows PowerShell 5.1，
+  // 直接执行 Expand-Archive 会误加载 PowerShell 7 的 Archive 模块并调用 .NET Framework 不存在的
+  // 三参数 ExtractToDirectory 重载。这里显式从 $PSHOME 加载系统 Archive 模块，并用 EncodedCommand
+  // 传递路径，避免外部模块路径污染与普通 -Command 的二次解析。
+  const bindings = [archivePath, extractDir]
+    .map((value, index) => {
+      const encoded = Buffer.from(value, "utf8").toString("base64");
+      return `$zcodeArg${index}=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}'));`;
+    })
+    .join("");
+  const script = [
+    "$ProgressPreference='SilentlyContinue';",
+    "$ErrorActionPreference='Stop';",
+    "try{",
+    "$zcodeArchiveModule=[IO.Path]::Combine($PSHOME,'Modules','Microsoft.PowerShell.Archive','Microsoft.PowerShell.Archive.psd1');",
+    "Import-Module -Name $zcodeArchiveModule -Force -ErrorAction Stop;",
+    "Expand-Archive -LiteralPath $zcodeArg0 -DestinationPath $zcodeArg1 -Force -ErrorAction Stop;",
+    "}catch{",
+    "[Console]::Error.WriteLine(('Windows zip extraction failed: {0}' -f $_.Exception.Message));",
+    "exit 1;",
+    "};",
+  ].join("");
+  const encodedCommand = Buffer.from(`${bindings}${script}`, "utf16le").toString("base64");
+  return [
+    "-NoLogo",
+    "-NoProfile",
+    "-NonInteractive",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-EncodedCommand",
+    encodedCommand,
+  ];
+}
+
 export function extractPrebuiltArchive({ archivePath, archiveExt, extractDir, cwd }) {
   mkdirSync(extractDir, { recursive: true });
   if (archiveExt === "zip") {
     if (process.platform === "win32") {
-      runCommand("powershell.exe", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        `Expand-Archive -LiteralPath '${archivePath.replaceAll("'", "''")}' -DestinationPath '${extractDir.replaceAll("'", "''")}' -Force`,
-      ]);
+      runCommand("powershell.exe", createWindowsZipExtractArgs(archivePath, extractDir));
       return;
     }
 

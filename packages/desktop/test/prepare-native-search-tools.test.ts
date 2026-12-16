@@ -37,7 +37,10 @@ import {
   resolveNativeSearchPrebuiltPlan,
 } from "../../../scripts/native-search-tools-config.mjs";
 import { prepareNativeSearchTools } from "../../../scripts/prepare-native-search-tools.mjs";
-import { verifyPrebuiltArchiveSha256 } from "../../../scripts/prebuilt-binary-extract.mjs";
+import {
+  createWindowsZipExtractArgs,
+  verifyPrebuiltArchiveSha256,
+} from "../../../scripts/prebuilt-binary-extract.mjs";
 import {
   LEGACY_REMOTE_RIPGREP_ARCHIVE_SHA256_BY_TARGET,
   LEGACY_REMOTE_RIPGREP_VERSION,
@@ -179,6 +182,46 @@ describe("native search 归档来源判定", () => {
     expect(darwinRemote.artifacts.map(({ toolId, release }) => [toolId, release])).toEqual([
       ["ripgrep", CONFIG_LEGACY_VERSION],
     ]);
+  });
+});
+
+describe("预编译归档解包", () => {
+  it("Windows zip 解包显式加载系统 Archive 模块并编码路径参数", () => {
+    const archivePath = "C:\\Program Files\\Z'Code\\归档.zip";
+    const extractDir = "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\extract dir";
+    const args = createWindowsZipExtractArgs(archivePath, extractDir);
+
+    expect(args.slice(0, 6)).toEqual([
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-EncodedCommand",
+    ]);
+    expect(args).toHaveLength(7);
+    const command = Buffer.from(args[6]!, "base64").toString("utf16le");
+    expect(command).toContain(
+      "$zcodeArchiveModule=[IO.Path]::Combine($PSHOME,'Modules','Microsoft.PowerShell.Archive','Microsoft.PowerShell.Archive.psd1');",
+    );
+    expect(command).toContain("Import-Module -Name $zcodeArchiveModule -Force -ErrorAction Stop");
+    expect(command).toContain(
+      "Expand-Archive -LiteralPath $zcodeArg0 -DestinationPath $zcodeArg1 -Force -ErrorAction Stop",
+    );
+    expect(command).toContain("$ProgressPreference='SilentlyContinue';");
+    expect(command.indexOf("$ProgressPreference='SilentlyContinue'")).toBeLessThan(
+      command.indexOf("Import-Module"),
+    );
+    expect(command).not.toContain("$env:PSModulePath");
+    for (const [index, value] of [archivePath, extractDir].entries()) {
+      expect(command).not.toContain(value);
+      expect(command).toContain(
+        `$zcodeArg${index}=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(
+          value,
+          "utf8",
+        ).toString("base64")}'));`,
+      );
+    }
   });
 });
 
