@@ -10,7 +10,7 @@
 - 产品事件、插件事件、会话创建事件、远程用量事件、移动端转发事件全部在唯一出口丢弃，不进行网络发送。
 - 构建期把 ARMS / OpenTelemetry 运行时包替换为无副作用 stub；安装包与 CLI agent bundle 不携带遥测 SDK 代码。
 - 本地可诊断能力保留：本地日志、本地 crash dump 归档（`crashReporter` 仅本地、`uploadToServer: false`）、`X-Device-Mid` 设备身份（业务请求头仍需）。
-- GitHub Actions（`.github/workflows/build-release.yml`）在 `push main`、`push v* tag` 与 `workflow_dispatch` 时构建 Windows x64、Linux x64、macOS arm64 安装包，并创建/更新对应 GitHub Release（标签取 `package.json` 版本号 `v<version>`，tag 触发时取 tag 名）。Windows job 固定使用 `windows-2022` runner：仓库 Windows 原生 helper 的 CMake 配置固定为 `Visual Studio 17 2022` 生成器，`windows-latest` 已切换到仅含 VS 2026 的镜像会导致配置失败。
+- GitHub Actions（`.github/workflows/build-release.yml`）在 `push main`、`push v* tag` 与 `workflow_dispatch` 时构建 Windows x64、Linux x64、macOS arm64 安装包，并创建/更新对应 GitHub Release（标签取 `package.json` 版本号 `v<version>`，tag 触发时取 tag 名）。Windows job 固定使用 `windows-2022` runner：仓库 Windows 原生 helper 的 CMake 配置固定为 `Visual Studio 17 2022` 生成器，`windows-latest` 已切换到仅含 VS 2026 的镜像会导致配置失败。macOS job 固定使用 `macos-15-intel` runner：GitHub 托管 macOS arm64 runner 容量受限时排队 job 会因无法分配 runner 被取消，改由 x64 runner 按 `ZCODE_TARGET_ARCH=arm64` 交叉构建 arm64 安装包。
 
 ## 实现边界（低冲突同步策略）
 

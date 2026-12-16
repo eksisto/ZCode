@@ -39,7 +39,9 @@ jobs:
           - label: macOS arm64
             os: mac
             arch: arm64
-            runner: macos-latest
+            # GitHub 托管 macOS arm64 runner 容量受限时，排队 job 会因无法分配 runner 被取消；
+            # 固定到 x64 Intel runner，通过 ZCODE_TARGET_ARCH=arm64 交叉构建 arm64 产物。
+            runner: macos-15-intel
             artifact: zcode-mac-arm64
     env:
       ZCODE_ENV: production
