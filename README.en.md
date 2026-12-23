@@ -13,6 +13,14 @@
 
 ZCode is an AI coding workspace with desktop, browser, and terminal interfaces. This repository contains the clients, backend services, shared UI, and Agent CLI and runtime source code.
 
+> [!NOTE]
+> This is the **telemetry-removed fork** maintained at [eksisto/ZCode](https://github.com/eksisto/ZCode), synced from upstream [zai-org/ZCode](https://github.com/zai-org/ZCode). All observation features that send data to external services are disabled. Source changes are marked with `ZCODE_FORK`; see the [fork spec](specs/fork-telemetry-removal.md) for rules, implementation boundaries, and acceptance criteria.
+>
+> - No telemetry, product events, performance metrics, ARMS RUM, or remote crash reporting are sent.
+> - ARMS / OpenTelemetry dependencies are replaced with side-effect-free stubs at build time, so installers and CLI bundles do not include telemetry SDKs.
+> - Local logs, local crash dump archiving, and the `X-Device-Mid` header required by normal requests remain enabled.
+> - [GitHub Actions](.github/workflows/build-release.yml) builds Windows x64, Linux x64, and macOS arm64 installers and publishes them to [Releases](https://github.com/eksisto/ZCode/releases). Builds are unsigned, so the OS may show a security warning on first launch.
+
 ## Updates
 
 - **2026-12-07**: Updated to ZCode v4.2.0.

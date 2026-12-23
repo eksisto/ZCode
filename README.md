@@ -13,6 +13,14 @@
 
 ZCode 是 AI 编程工作台，提供桌面应用、浏览器界面和终端 Agent。本仓库包含客户端、后端服务、共享 UI，以及 Agent CLI 与运行时源码。
 
+> [!NOTE]
+> 本仓库是 [eksisto/ZCode](https://github.com/eksisto/ZCode) 维护的**去遥测 fork**，基于上游 [zai-org/ZCode](https://github.com/zai-org/ZCode) 同步，并关闭了所有向外部服务发送数据的观测能力。与上游的差异集中在遥测、性能监控与崩溃上报，源码改动以 `ZCODE_FORK` 标记；完整规则、实现边界与验收见 [fork 规格](specs/fork-telemetry-removal.md)。
+>
+> - 不发送遥测、业务埋点、性能指标、ARMS RUM 与远程崩溃数据。
+> - 构建期将 ARMS / OpenTelemetry 依赖替换为无副作用 stub，安装包与 CLI bundle 不携带遥测 SDK。
+> - 保留本地日志、本地 crash dump 归档和正常业务请求所需的 `X-Device-Mid` 请求头。
+> - 通过 [GitHub Actions](.github/workflows/build-release.yml) 自动构建 Windows x64、Linux x64、macOS arm64 安装包，并发布到 [Releases](https://github.com/eksisto/ZCode/releases)。产物为未签名构建，首次运行可能触发系统安全提示。
+
 ## 更新
 
 - **2026-12-07**：更新至 ZCode v4.2.0 版本。
